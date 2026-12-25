@@ -143,3 +143,6 @@ Three-layer grounding defense:
   2. **Hot Ring Buffer in Redis**: Cache the last ~200 balls per match in a Redis Sorted Set/Stream (`ZRANGEBYSCORE` by `seq`) so 99.9% of reconnect replays hit RAM instead of MongoDB.
   3. **Jittered Reconnect Backoff + Delta Compression**: Clients reconnect with jittered exponential backoff; strip unchanged fields or send compact delta payloads.
   4. **Separate Write Path**: Keep the ball simulator / ingestion service isolated from public read/WS gateways so heavy read traffic never stalls scoring writes.
+
+## Developer 
+YOGESH SWAMI
