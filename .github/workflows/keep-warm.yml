@@ -1,0 +1,30 @@
+name: Keep Render Backend Warm (until 31 Jan 2027)
+
+on:
+  schedule:
+    # Every 7 minutes gives generous buffer under Render's 15-minute idle spin-down
+    - cron: '*/7 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping Render health endpoint (stops after 2027-01-31 UTC)
+        run: |
+          NOW=$(date -u +%s)
+          CUTOFF=$(date -u -d '2027-02-01T00:00:00Z' +%s)
+          if [ "$NOW" -ge "$CUTOFF" ]; then
+            echo "Past 31 Jan 2027 cutoff — skipping ping."
+            exit 0
+          fi
+
+          echo "Pinging Krikbuzz Live backend health endpoint..."
+          RESPONSE=$(curl -sS --max-time 60 -w "\nHTTP_STATUS:%{http_code}" https://krikbuzz-live-backend-85bw.onrender.com/api/health)
+          echo "$RESPONSE"
+          STATUS=$(echo "$RESPONSE" | tail -n1 | cut -d: -f2)
+          if [ "$STATUS" != "200" ]; then
+            echo "Health check returned HTTP $STATUS"
+            exit 1
+          fi
