@@ -199,18 +199,23 @@ const ABUSE_PATTERNS = [
   { regex: /(.)\1{10,}/i, reason: 'Spam repetition detected' },
 ];
 
-export const moderateChatMessage = async (text) => {
+export const checkAbuseGuardrail = (text) => {
   const cleaned = String(text || '').trim();
   if (!cleaned) {
     return { flagged: true, reason: 'Message cannot be empty', source: 'rule' };
   }
-
-  // Deterministic guardrail runs FIRST (fast & always active)
   for (const rule of ABUSE_PATTERNS) {
     if (rule.regex.test(cleaned)) {
       return { flagged: true, reason: rule.reason, source: 'guardrail' };
     }
   }
+  return { flagged: false, reason: 'Passed guardrail', source: 'guardrail' };
+};
+
+export const moderateChatMessage = async (text) => {
+  const cleaned = String(text || '').trim();
+  const guard = checkAbuseGuardrail(cleaned);
+  if (guard.flagged) return guard;
 
   // Optional LLM secondary moderation when configured
   try {

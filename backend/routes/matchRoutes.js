@@ -5,7 +5,7 @@ import { auth, optionalAuth, requireAdmin } from '../middleware/auth.js';
 import { computeScorecard, buildMatchFactSheet } from '../services/cricketEngine.js';
 import { isValidBucket, isPredictionLocked, buildLeaderboard, BUCKETS } from '../services/predictionService.js';
 import { chatRateLimiter } from '../services/rateLimiter.js';
-import { moderateChatMessage, answerMatchQuestion } from '../services/aiService.js';
+import { moderateChatMessage, checkAbuseGuardrail, answerMatchQuestion } from '../services/aiService.js';
 import { simulator } from '../services/simulator.js';
 import { wsHub } from '../services/wsHub.js';
 import { telemetry } from '../services/telemetry.js';
@@ -274,20 +274,21 @@ router.post('/:id/chat', auth, async (req, res) => {
       return res.status(400).json({ error: 'Message must be 300 characters or fewer.' });
     }
 
-    // M5: AI Moderation (HTTP 422 on abusive/flagged content)
-    // Run before consuming a send slot so blocked messages return 422 cleanly without burning valid quota
-    const mod = await moderateChatMessage(text);
-    if (mod.flagged) {
-      telemetry.recordChatBlocked(mod.reason);
+    // M5: Fast deterministic guardrail runs first (0ms) so obvious abuse returns 422
+    // immediately without consuming a clean-message rate-limit slot.
+    const guard = checkAbuseGuardrail(text);
+    if (guard.flagged) {
+      telemetry.recordChatBlocked(guard.reason);
       return res.status(422).json({
-        error: `Message blocked by AI moderation: ${mod.reason}`,
-        reason: mod.reason,
+        error: `Message blocked by AI moderation: ${guard.reason}`,
+        reason: guard.reason,
         flagged: true,
-        source: mod.source,
+        source: guard.source,
       });
     }
 
-    // M5: Distributed (Redis) or local sliding-window rate limit (5 messages per 10s per user)
+    // M5: Distributed (Redis) or local sliding-window rate limit (5 messages per 10s per user).
+    // Checked BEFORE the async LLM secondary check so slow LLM latency never weakens 5/10s enforcement.
     const rate = await chatRateLimiter.checkDistributed(`${req.user.id}:${match.id}`);
     res.setHeader('X-RateLimit-Limit', String(rate.limit));
     res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
@@ -298,6 +299,18 @@ router.post('/:id/chat', auth, async (req, res) => {
         error: `Rate limit exceeded: max 5 messages per 10 seconds. Try again in ${rate.retryAfterSec}s.`,
         retryAfterMs: rate.retryAfterMs,
         retryAfterSec: rate.retryAfterSec,
+      });
+    }
+
+    // M5: Secondary LLM moderation (blocks subtle abuse with HTTP 422 before saving/broadcasting)
+    const mod = await moderateChatMessage(text);
+    if (mod.flagged) {
+      telemetry.recordChatBlocked(mod.reason);
+      return res.status(422).json({
+        error: `Message blocked by AI moderation: ${mod.reason}`,
+        reason: mod.reason,
+        flagged: true,
+        source: mod.source,
       });
     }
 
