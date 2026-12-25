@@ -42,11 +42,11 @@ export function Header({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h1 className="font-display text-base font-bold tracking-tight text-white sm:text-lg truncate">
+              <h1 className="font-display text-[15px] font-bold tracking-tight text-white sm:text-lg whitespace-nowrap">
                 Krikbuzz <span className="text-emerald-400">Live</span>
               </h1>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wider ${st.pill}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] sm:px-2 sm:text-[10px] font-bold tracking-wider ${st.pill}`}
                 role="status"
                 aria-live="polite"
               >

@@ -842,6 +842,7 @@ export const generateNextBall = (match, currentBalls, options = {}) => {
     nonStriker: afterScorecard.nonStriker,
     currentBowler: afterScorecard.currentBowler,
     isFreeHit: afterScorecard.isFreeHit,
+    partnership: afterScorecard.partnership,
     recentBalls: afterScorecard.recentBalls,
     resultText: afterScorecard.resultText,
     isMatchComplete: afterScorecard.isMatchComplete,
