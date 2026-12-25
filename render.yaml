@@ -48,6 +48,12 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        sync: false
+        fromService:
+          type: web
+          name: krikbuzz-live-backend
+          property: host
       - key: VITE_WS_URL
-        sync: false
+        fromService:
+          type: web
+          name: krikbuzz-live-backend
+          property: host

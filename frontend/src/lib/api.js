@@ -17,7 +17,24 @@ export const setStoredToken = (token) => {
   }
 };
 
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const normalizeHttpBase = (raw) => {
+  const cleaned = String(raw || '').trim().replace(/\/$/, '');
+  if (!cleaned) return '';
+  if (/^https?:\/\//i.test(cleaned)) return cleaned;
+  return `https://${cleaned}`;
+};
+
+const normalizeWsBase = (raw) => {
+  const cleaned = String(raw || '').trim().replace(/\/$/, '');
+  if (!cleaned) return '';
+  if (/^wss?:\/\//i.test(cleaned)) return cleaned;
+  if (/^https?:\/\//i.test(cleaned)) {
+    return cleaned.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+  }
+  return `wss://${cleaned}`;
+};
+
+const API_BASE = normalizeHttpBase(import.meta.env.VITE_API_URL);
 
 export async function apiRequest(path, { method = 'GET', body, token, signal } = {}) {
   const authToken = token !== undefined ? token : getStoredToken();
@@ -53,10 +70,10 @@ export async function apiRequest(path, { method = 'GET', body, token, signal } =
 }
 
 export const getWsBaseUrl = () => {
-  const configured = import.meta.env.VITE_WS_URL;
-  if (configured) return configured.replace(/\/$/, '');
+  const configured = normalizeWsBase(import.meta.env.VITE_WS_URL);
+  if (configured) return configured;
   if (API_BASE) {
-    return API_BASE.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+    return normalizeWsBase(API_BASE);
   }
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}`;
