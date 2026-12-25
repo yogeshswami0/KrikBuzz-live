@@ -1,5 +1,9 @@
 # Krikbuzz Live — Real-Time Cricket Match Centre with AI
 
+**Live App**: https://krikbuzz-live-frontend-ao0m.onrender.com  
+**Live API + WS**: https://krikbuzz-live-backend-85bw.onrender.com (`GET /api/health`, `wss://krikbuzz-live-backend-85bw.onrender.com/ws?matchId=demo&since=0`)  
+**Deep-Dive Docs**: [ARCHITECTURE.md](./ARCHITECTURE.md)
+
 A mobile-first, low-latency cricket match centre with **sub-second WebSocket fan-out**, **zero-gap reconnect replay**, **next-over predictions & live leaderboard**, **AI-moderated rate-limited fan chat**, **grounded "Ask the Match" Q&A**, **always-live demo ball simulator**, **Redis Pub/Sub multi-instance scaling**, and **PWA bonus features** (offline scorecard, wicket push notifications, and voice Q&A).
 
 ---
