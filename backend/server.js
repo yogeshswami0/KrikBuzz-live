@@ -115,8 +115,8 @@ export async function startServer({ port = PORT } = {}) {
   const server = http.createServer(app);
   wsHub.attach(server);
 
-  await new Promise((resolve) => server.listen(port, resolve));
-  console.log(`[Krikbuzz Live] API + WS listening on http://localhost:${port} (ws://localhost:${port}/ws)`);
+  await new Promise((resolve) => server.listen(port, '0.0.0.0', resolve));
+  console.log(`[Krikbuzz Live] API + WS listening on http://0.0.0.0:${port} (ws://0.0.0.0:${port}/ws)`);
 
   simulator.start();
 

@@ -17,7 +17,7 @@ export const setStoredToken = (token) => {
   }
 };
 
-const API_BASE = import.meta.env.VITE_API_URL || '';
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export async function apiRequest(path, { method = 'GET', body, token, signal } = {}) {
   const authToken = token !== undefined ? token : getStoredToken();
@@ -55,6 +55,9 @@ export async function apiRequest(path, { method = 'GET', body, token, signal } =
 export const getWsBaseUrl = () => {
   const configured = import.meta.env.VITE_WS_URL;
   if (configured) return configured.replace(/\/$/, '');
+  if (API_BASE) {
+    return API_BASE.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+  }
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}`;
 };
