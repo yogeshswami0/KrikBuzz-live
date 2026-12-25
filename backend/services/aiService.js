@@ -9,6 +9,8 @@ import { GoogleGenAI } from '@google/genai';
  */
 
 let geminiClient = null;
+let geminiPausedUntil = 0; // Circuit breaker timestamp when 429/quota hit
+
 const getGeminiClient = () => {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
@@ -18,18 +20,41 @@ const getGeminiClient = () => {
   return geminiClient;
 };
 
+const isQuotaError = (err) => {
+  const msg = String(err?.message || '');
+  return msg.includes('"code":429') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('quota');
+};
+
+const tripGeminiCooldown = (err) => {
+  const msg = String(err?.message || '');
+  const isDaily = msg.includes('PerDay') || msg.includes('per day');
+  const cooldownMs = isDaily ? 30 * 60 * 1000 : 2 * 60 * 1000;
+  if (Date.now() >= geminiPausedUntil) {
+    geminiPausedUntil = Date.now() + cooldownMs;
+    console.warn(`[AI] Gemini quota reached (${isDaily ? 'daily' : 'per-minute'}); pausing Gemini calls for ${Math.round(cooldownMs / 60000)}m and serving grounded deterministic fallback.`);
+  }
+};
+
 const callLLMText = async ({ system, prompt, maxTokens = 180, temperature = 0.2 }) => {
-  // 1. Gemini (native SDK already in package.json)
+  // 1. Gemini (native SDK already in package.json) — respects 429 circuit breaker
   const gemini = getGeminiClient();
-  if (gemini) {
-    const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    const response = await gemini.models.generateContent({
-      model,
-      contents: `${system}\n\n${prompt}`,
-      config: { temperature, maxOutputTokens: maxTokens },
-    });
-    const text = response?.text?.trim();
-    if (text) return { text, provider: 'gemini' };
+  if (gemini && Date.now() >= geminiPausedUntil) {
+    try {
+      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+      const response = await gemini.models.generateContent({
+        model,
+        contents: `${system}\n\n${prompt}`,
+        config: { temperature, maxOutputTokens: maxTokens },
+      });
+      const text = response?.text?.trim();
+      if (text) return { text, provider: 'gemini' };
+    } catch (err) {
+      if (isQuotaError(err)) {
+        tripGeminiCooldown(err);
+      } else {
+        throw err;
+      }
+    }
   }
 
   // 2. Groq (OpenAI-compatible)
@@ -155,6 +180,15 @@ export const buildDeterministicCommentary = (ball) => {
 
 export const generateBallCommentary = async (ball) => {
   const fallback = buildDeterministicCommentary(ball);
+  // Conserve free-tier LLM quota: by default use LLM for high-impact balls (4, 6, W, NB)
+  // so daily quota remains available for Ask the Match, Moderation, and Innings Summaries.
+  // Set GEMINI_COMMENTARY_MODE=all to invoke LLM on every delivery (recommended with paid keys / Groq).
+  const mode = (process.env.GEMINI_COMMENTARY_MODE || 'highlights').toLowerCase();
+  const isHighlight = Boolean(ball.isWicket || ball.isFour || ball.isSix || ball.extras?.type === 'noball');
+  if (mode === 'off' || (mode === 'highlights' && !isHighlight)) {
+    return { commentary: fallback, source: 'deterministic' };
+  }
+
   try {
     const payload = {
       ballNumber: ball.ballNumber,
